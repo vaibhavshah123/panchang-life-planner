@@ -53,3 +53,18 @@ summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
 .yoga{padding:10px 0;border-bottom:1px solid #EFE6F8}
 .pill{display:inline-block;margin:6px 6px 4px 0;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700}
 .special{margin-top:8px}
+.chip{min-height:44px;padding:0 16px;margin:0 6px 6px 0;border-radius:999px;border:1.5px solid #6B45D6;background:#fff;color:#2A1022;font:700 14px 'DM Sans',sans-serif}
+.chip.on{background:#F6C453}
+textarea{width:100%;min-height:90px;border-radius:16px;border:1.5px solid #D9C9F0;padding:12px;font:400 15px 'DM Sans',sans-serif;color:#2A1022;resize:vertical;margin-top:4px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:14px}
+.week button{min-height:74px;padding:6px 0;border-radius:14px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:#fff;font:700 11px 'DM Sans',sans-serif;cursor:pointer}
+.week b{display:block;font:600 18px 'Fraunces',serif}
+.week small{display:block;font-size:9px}
+.week button.on{background:#FFD97A;color:#2A1022}
+.dot{display:block;width:16px;height:4px;border-radius:4px;margin:3px auto}
+.dot.Good{background:#4ADE94}.dot.Mixed{background:#C08A1E}.dot.Careful{background:#FF7A6B}
+.read{margin-top:14px;padding:18px;border-radius:28px;background:rgba(38,10,60,.62);border:1px solid rgba(255,255,255,.18)}
+.read h2{font:700 12px 'DM Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#FFD97A}
+.read p{font:600 clamp(17px,4.6vw,22px)/1.45 'Fraunces',serif;margin:0 0 12px}
+.read .two{font-size:13px}
+.read .yes{color:#9BE8BC}.read .no{color:#FFAEA4}

@@ -13,11 +13,11 @@ Panchang that provides advice every day based on your chart. A personal Vedic da
 **Works now**
 
 - Profiles you create yourself, saved only in your browser, with backup and restore
-- Today (or any date): Good, Mixed or Careful with the reason; lunar month, tithi and nakshatra at sunrise; 3 actions and all 12 areas; Panchang; time windows; vaar and nakshatra yogas with Do and Avoid
+- Today (or any date): Good, Mixed or Careful with the reason; a week strip; your day in 30 to 40 words; lunar month, tithi and nakshatra at sunrise; 3 actions and all 12 areas; Panchang; time windows; vaar and nakshatra yogas with Do and Avoid; remedies for that day; a "How was your day?" box saved on your device
 - Month calendar of verdicts
 - D1 and D9 charts, planet table, mahadasha and antardasha
 
-**Not built yet:** the 30-word day read, remedies, good-date lists, journal, the 60-day test and other divisional charts. The main Do and Avoid lines are general ones for each verdict. The sections below describe the full design.
+**Not built yet:** good-date lists, patterns across saved days, the 60-day test and other divisional charts. The main Do and Avoid lines are general ones for each verdict. The sections below describe the full design.
 
 **Privacy:** birth details stay on your device. Clearing browser data deletes them, so keep a backup. Searching for a place sends the place name to [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) (location data from GeoNames).
 

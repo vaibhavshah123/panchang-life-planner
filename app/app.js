@@ -14,10 +14,19 @@
   }
   const validProfile = p => !!(p && typeof p.id === 'string' && typeof p.name === 'string' && p.birth && /^\d{4}-\d\d-\d\d$/.test(p.birth.date) &&
     /^\d\d:\d\d$/.test(p.birth.time) && validPlace(p.birth.place) && validPlace(p.now));
-  let store = { profiles: [], active: null }, canSave = true;
+  const MOODS = ['Great', 'Good', 'Okay', 'Hard'], TOPICS = ['Work', 'Money', 'Family', 'Health', 'Travel', 'Cheated', 'Good news'];
+  function validEntries(all) {
+    const out = {};
+    Object.entries(all || {}).forEach(([id, days]) => Object.entries(days || {}).forEach(([date, x]) => {
+      if (!/^[a-z0-9]+$/i.test(id) || !/^\d{4}-\d\d-\d\d$/.test(date) || !x || typeof x.note !== 'string' || !Array.isArray(x.tags)) return;
+      (out[id] = out[id] || {})[date] = { mood: MOODS.includes(x.mood) ? x.mood : '', tags: x.tags.filter(t => TOPICS.includes(t)), note: x.note.slice(0, 2000), day: String(x.day || '').slice(0, 200) };
+    }));
+    return out;
+  }
+  let store = { profiles: [], active: null, entries: {} }, canSave = true;
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
-    if (saved) store = { profiles: (saved.profiles || []).filter(validProfile), active: saved.active };
+    if (saved) store = { profiles: (saved.profiles || []).filter(validProfile), active: saved.active, entries: validEntries(saved.entries) };
   } catch (e) { canSave = false; }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(store)); canSave = true; }
@@ -114,6 +123,85 @@
       `<div class="note">The three busiest areas of your chart today. Houses are counted from your ${chart.asc === null ? 'Moon sign, because the birth time is unknown' : 'birth lagna'}. This weighting is the planner's own method. The day's verdict comes first.</div>`, 'wide');
   }
 
+  /* ---------- remedies: for the selected day only ---------- */
+  const VAAR = [['Sun', 'Om Sum Suryaya Namah', 'wheat or jaggery'], ['Moon', 'Om Som Somaya Namah', 'rice or milk'], ['Mars', 'Om Am Angarakaya Namah', 'red lentils'], ['Mercury', 'Om Bum Budhaya Namah', 'green gram'],
+    ['Jupiter', 'Om Brim Brihaspataye Namah', 'chana dal or turmeric'], ['Venus', 'Om Shum Shukraya Namah', 'curd or a white sweet'], ['Saturn', 'Om Sham Shanaishcharaya Namah', 'black sesame or a little oil']];
+  const STAR_REMEDY = ['Help someone who is unwell.', 'Practise restraint: give up one excess for the day.', 'Light a lamp and clear out one thing you no longer need.', 'Water a plant and share food.', 'Spend a quiet few minutes before deciding anything.', 'Pray to Shiva, or sit quietly until anger passes.', 'Return something you borrowed, or restart something you dropped.', 'Feed someone, and thank a teacher.', 'Keep your word, and offer milk or water at a Shiva or Naga shrine.', 'Remember your elders. Offer water or food in their name.', 'Do a kindness for your partner or a friend.', 'Honour a promise or repay a favour.', 'Offer water to the morning Sun and finish something by hand.', 'Tidy and repair one thing.', 'Give some time or food without expecting a return.', 'Commit to one goal and give something to someone who serves you.', 'Call a friend and mend one small rift.', 'Help someone junior without claiming credit.', 'Sit quietly and let go of one old grudge.', 'Offer water and speak gently.', 'Keep one commitment that takes patience.', 'Listen fully to someone older. Pray to Vishnu.', 'Share food or grain with people in need.', 'Help with someone\'s health, and keep a confidence.', 'Give up one extreme habit for the day.', 'Give warm food or a blanket if you can.', 'Help a traveller, or feed an animal.'];
+  const TARA_REMEDY = { Vipat: 'Give some jaggery to someone in need.', Pratyak: 'Give some salt to someone in need.' };
+  const MONEY_REMEDY = { 2: 'Debt: pay an instalment if one is due. Visit Hanuman or recite the Hanuman Chalisa. Do not borrow today.', 4: 'Saving: recite a Kubera mantra and put a small sum aside.', 5: 'Saving: recite "Om Shreem Mahalakshmyai Namah" and give food.' };
+
+  function remedyCard(p, v, span, clockAt) {
+    const item = (title, text) => `<div class="yoga"><b>${title}</b><div>${text}</div></div>`;
+    const [graha, mantra, gift] = VAAR[p.wd];
+    let html = item(`${p.weekday} · ${graha}`, `Chant "${mantra}" 108 times. Give ${gift} to someone in need.`);
+    html += p.star.map(seg => item(`${E.STARS[seg.v]} star · ${span(seg.a, seg.b)}`, STAR_REMEDY[seg.v])).join('');
+    if (TARA_REMEDY[v.taraName]) html += item(`Weak birth-star count (${v.taraName})`, TARA_REMEDY[v.taraName]);
+    if (MONEY_REMEDY[p.wd]) html += item('Money', MONEY_REMEDY[p.wd]);
+    p.yogas.filter(y => y.moneyCare && y.avoid).forEach(y => (html += item(`Money care (${y.anandadi}) · ${span(y.avoid.a, y.avoid.b)}`, 'Do not lend, borrow or invest in this window.')));
+    p.gandanta.forEach(g => (html += item(`Gandanta · ${span(g.a, g.b)}`, 'Begin nothing new. Sit quietly for a few minutes.')));
+    p.tithiJunctions.forEach(t => (html += item(`Tithi junction · about ${clockAt(t)}`, 'Begin nothing new around this time.')));
+    return card('Remedies for the day', html + '<div class="note">For this day only. Traditional-style practices with no proven effect; the star practices are the planner\'s suggestions. Not investment advice.</div>');
+  }
+
+  /* ---------- How was your day ---------- */
+  function journalCard(person, date, p) {
+    const mine = store.entries[person.id] || {}, entry = mine[date] || { mood: '', tags: [], note: '' };
+    const chips = (list, on, kind) => list.map(t => `<button type="button" class="chip${on.includes(t) ? ' on' : ''}" data-${kind}="${t}" aria-pressed="${on.includes(t)}">${t}</button>`).join('');
+    const past = Object.keys(mine).sort().reverse().slice(0, 7).map(d => `<button type="button" class="hit" data-entry="${d}"><b>${day(noon(d))} · ${mine[d].mood || 'No rating'}</b>${mine[d].tags.length ? ' · ' + mine[d].tags.join(', ') : ''}<br>${esc(mine[d].note)}<br><span class="when">${esc(mine[d].day)}</span></button>`).join('');
+    const future = date > currentDay(person.now);
+    return card('How was your day?', (future ? '<div class="note">You can record this day once it arrives.</div>' :
+      `<div>${chips(MOODS, [entry.mood], 'mood')}</div><div class="when">What was it about?</div><div>${chips(TOPICS, entry.tags, 'tag')}</div>
+      <textarea id="note" maxlength="2000" placeholder="What happened?" aria-label="What happened?">${esc(entry.note)}</textarea>
+      <div class="error" id="jerror" role="alert"></div><button type="button" class="btn full" id="saveday">Save my day</button>
+      <div class="note">${day(noon(date))} · saved only on this device.</div>`) +
+      (past ? `<details><summary>Recent entries</summary>${past}</details>` : ''), 'wide');
+  }
+  function bindJournal(person, date, p, word) {
+    document.querySelectorAll('[data-entry]').forEach(b => (b.onclick = () => { chosen = b.dataset.entry; render(); window.scrollTo(0, 0); }));
+    if (!$('#saveday')) return;
+    const toggle = (b, on) => { b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); };
+    document.querySelectorAll('[data-mood]').forEach(b => (b.onclick = () => document.querySelectorAll('[data-mood]').forEach(x => toggle(x, x === b))));
+    document.querySelectorAll('[data-tag]').forEach(b => (b.onclick = () => toggle(b, !b.classList.contains('on'))));
+    $('#saveday').onclick = () => {
+      const picked = document.querySelector('[data-mood].on');
+      const entry = { mood: picked ? picked.dataset.mood : '', tags: [...document.querySelectorAll('[data-tag].on')].map(b => b.dataset.tag), note: $('#note').value.trim(),
+        day: `${word} · ${E.tithiName(p.tithi[0].v)} · ${E.STARS[p.star[0].v]}` };
+      if (!entry.mood && !entry.tags.length && !entry.note) return ($('#jerror').textContent = 'Choose a rating or a topic, or write a line.');
+      (store.entries[person.id] = store.entries[person.id] || {})[date] = entry;
+      save();
+      $('#jerror').textContent = canSave ? '' : 'This browser is blocking storage, so the entry will be lost when the page closes.';
+      $('#saveday').textContent = 'Saved';
+    };
+  }
+
+  /* ---------- week strip and the short day read ---------- */
+  const NATURE_READ = { Swift: ['swift', 'keep things simple', 'Clear small tasks.'], Fierce: ['fierce', 'avoid clashes', 'Finish tough work.'], Mixed: ['mixed in nature', 'take one thing at a time', 'Do routine work.'],
+    Fixed: ['fixed', 'favour steady work', 'Plan for the long term.'], Tender: ['tender', 'be gentle with people', 'Make time for family and friends.'], Sharp: ['sharp', 'speak with care', 'Solve one hard problem.'], Movable: ['movable', 'stay flexible', 'Keep a margin for changes.'] };
+  const DAY_READ = { Good: ['A day to begin what you prepared.', 'Start one ready task.', 'Haste.'], Mixed: ['A day to finish, not launch.', 'Close old work.', 'Big spends.'], Careful: ['A day to keep light and steady.', 'Review and rest.', 'Loans and arguments.'] };
+  const FOCUS = ['Your own wellbeing', 'Money and family', 'Courage and effort', 'Home and mother', 'Creativity and children', 'Work and health', 'Partnership', 'Change and risk', 'Luck and learning', 'Career', 'Gains and friends', 'Spending and rest'];
+
+  function weekStrip(chart, date, place) {
+    const monday = shift(date, -((new Date(noon(date)).getUTCDay() + 6) % 7));
+    return '<div class="week">' + Array.from({ length: 7 }, (_, i) => {
+      const d = shift(monday, i), word = E.verdict(chart, d, place).word;
+      return `<button type="button" data-day="${d}" class="${d === date ? 'on' : ''}"${d === date ? ' aria-current="date"' : ''} aria-label="${day(noon(d))}, ${word}">${fmt(noon(d), 'UTC', { weekday: 'short' })}<b>${Number(d.slice(8))}</b><i class="dot ${word}"></i><small>${word}</small></button>`;
+    }).join('') + '</div>';
+  }
+
+  function dayRead(chart, p, v, clockAt) {
+    const mid = (p.rise + p.set) / 2, star = (p.star.find(x => mid >= x.a && mid < x.b) || p.star[0]).v;
+    const [adj, tip, starDo] = NATURE_READ[E.NATURE[star]], [opener, dayDo, dayAvoid] = DAY_READ[v.word];
+    const fit = v.tara === 'for' ? 'good for' : v.tara === 'against' ? 'weak for' : 'neutral for';
+    const top = E.areas(chart, mid).sort((a, b) => b.weight - a.weight || a.house - b.house)[0];
+    const hit = (a, b) => p.abhijit && a < p.abhijit.b && b > p.abhijit.a;
+    const clear = p.abhijit && !hit(p.rahu.a, p.rahu.b) && !p.gandanta.some(g => hit(g.a, g.b)) && !p.yogas.some(y => y.avoid && hit(y.avoid.a, y.avoid.b)) && !p.tithiJunctions.some(t => hit(t - 48 * 60000, t + 48 * 60000));
+    const time = clear ? `Use ${clockAt(p.abhijit.a)} to ${clockAt(p.abhijit.b)} for what matters most.` : 'Check the blocked times below before anything important today.';
+    const text = `${opener} ${E.STARS[star]} is ${adj} and ${fit} your birth star, so ${tip}. ${FOCUS[top.house - 1]} ${top.house === 6 || top.house === 1 || top.house === 7 || top.house === 10 ? 'needs' : 'need'} attention. ${time}`;
+    const near = p.tithiJunctions.find(t => t > p.rise && t < p.rise + 18 * 3600000);
+    return `<section class="read"><h2>Your day in 30 words</h2><p>${text}</p><div class="two"><div><b class="yes">Do</b><br>${dayDo} ${starDo}</div>
+      <div><b class="no">Avoid</b><br>${near ? `New starts near ${clockAt(near)}.` : `New starts ${clockAt(p.rahu.a)} to ${clockAt(p.rahu.b)}.`} ${dayAvoid}</div></div></section>`;
+  }
+
   function today(person, chart) {
     const place = person.now, z = place.zone, date = chosen || currentDay(place);
     const p = E.panchang(date, place), v = E.verdict(chart, date, place, p);
@@ -125,6 +213,8 @@
       <div>${day(noon(date))} · ${esc(place.name)} · sunrise ${clock(p.rise, z)}</div>
       <div class="sunrise">At sunrise: <b>${month.adhika ? 'Adhika ' : ''}${month.amanta}</b>${month.purnimanta === month.amanta ? '' : ` (${month.purnimanta} in the purnimanta count)`} · <b>${E.tithiName(p.tithi[0].v)}</b> · <b>${E.STARS[p.star[0].v]}</b> nakshatra</div></div>
       <div><div class="big word">${v.word}</div><div>for ${esc(person.name)}</div></div></div>
+      ${weekStrip(chart, date, place)}
+      ${dayRead(chart, p, v, ms => clock(ms, z, date))}
       <div class="dates"><button id="prev" aria-label="Previous day">‹</button><input type="date" id="date" aria-label="Date" value="${date}" min="1900-01-01" max="2099-12-31"><button id="next" aria-label="Next day">›</button><button id="now">Today</button></div>`;
 
     const blocked = [`Rahu Kalam: ${span(p.rahu.a, p.rahu.b)}`]
@@ -137,7 +227,7 @@
         row('Birth-star count · ' + v.taraName, v.tara === 'neutral' ? 'Neutral' : v.tara === 'for' ? 'For' : 'Against') +
         row(`Moon · house ${v.house} from your Moon`, v.chandra === 'for' ? 'For' : 'Against') +
         `<div class="note">Both for: Good. Both against, or Moon in the 8th: Careful. Anything else: Mixed.</div>` +
-        (chart.known ? '' : `<div class="warn">Birth time unknown, so 12:00 was used.${chart.unsure ? ' The Moon changed star or sign that day, so this verdict may be wrong.' : ''}</div>`)) +
+        (chart.known ? '' : `<div class="warn">Birth time unknown, so 12:00 was used.${chart.unsure ? ' The Moon changed star or sign that day, so this verdict may be wrong.' : ''}</div>`), 'wide') +
       actionsCard(chart, (p.rise + p.set) / 2) +
       card('Do and avoid', `<div class="do"><b>Do</b><br>${ADVICE[v.word][0]}</div><div class="avoid"><b>Avoid</b><br>${ADVICE[v.word][1]}</div><div class="note">General guidance for a ${v.word} day. </div>`) +
       card('Time windows', (p.abhijit ? `<div class="do"><b>Good · Abhijit</b><br>${span(p.abhijit.a, p.abhijit.b)}</div>` : '<div class="note">Abhijit is not used on a Wednesday.</div>') +
@@ -147,8 +237,12 @@
         row('Nakshatra', list(p.star, i => `${E.STARS[i]} (${E.NATURE[i].toLowerCase()})`)) +
         row('Yoga', list(p.yoga, i => E.YOGAS[i])) + row('Karana', list(p.karana, E.karanaName)) +
         row('Sunset', clock(p.set, z))) +
-      yogaCard(p, v.word === 'Good', span, ms => clock(ms, z, date));
+      yogaCard(p, v.word === 'Good', span, ms => clock(ms, z, date)) +
+      remedyCard(p, v, span, ms => clock(ms, z, date)) +
+      journalCard(person, date, p);
+    bindJournal(person, date, p, v.word);
 
+    document.querySelectorAll('[data-day]').forEach(b => (b.onclick = () => { chosen = b.dataset.day; render(); }));
     $('#date').onchange = e => { if (e.target.value) { chosen = e.target.value; render(); } };
     $('#prev').onclick = () => { chosen = shift(date, -1); render(); };
     $('#next').onclick = () => { chosen = shift(date, 1); render(); };
@@ -306,8 +400,8 @@
     document.querySelectorAll('[data-edit]').forEach(b => (b.onclick = () => { editing = b.dataset.edit; render(); window.scrollTo(0, 0); }));
     document.querySelectorAll('[data-remove]').forEach(b => (b.onclick = () => {
       const x = store.profiles.find(q => q.id === b.dataset.remove);
-      if (!confirm(`Delete ${x.name}'s profile from this device? This cannot be undone.`)) return;
-      store.profiles = store.profiles.filter(q => q !== x); if (editing === x.id) editing = null; save(); render();
+      if (!confirm(`Delete ${x.name}'s profile and saved days from this device? This cannot be undone.`)) return;
+      store.profiles = store.profiles.filter(q => q !== x); delete store.entries[x.id]; if (editing === x.id) editing = null; save(); render();
     }));
     $('#export').onclick = () => {
       const a = document.createElement('a');
@@ -321,6 +415,7 @@
         if (!good.length) throw new Error();
         const ids = new Set(good.map(x => x.id));
         store.profiles = store.profiles.filter(x => !ids.has(x.id)).concat(good);
+        Object.entries(validEntries(data.entries)).forEach(([id, days]) => (store.entries[id] = Object.assign({}, store.entries[id], days)));
         store.active = store.active || good[0].id; save(); render();
       } catch (err) { error('That file is not a profile backup.'); }
     };
