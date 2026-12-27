@@ -2,38 +2,39 @@
 
 Panchang that provides advice every day based on your chart. A personal Vedic day planner built around the [Panchang wheel](https://vaibhavshah123.github.io/panchang-wheel/). It aims to answer one question quickly: **what is this day good for, for me?**
 
-> **Status: design stage.** A clickable demo of the screens is included. The working planner is not built yet. The [Panchang wheel](https://vaibhavshah123.github.io/panchang-wheel/) is live.
+> **Status: first working version.** Profiles, daily verdict, month and charts work. The rest of the design is still to be built. The [Panchang wheel](https://vaibhavshah123.github.io/panchang-wheel/) is separate and unchanged.
 
 > **Please read.** These rules describe a tradition and have no scientific validation. Use the output for reflection. It is not medical, legal or investment advice.
 
-## Try the screens
+## Use it
 
-**[Open the demo](https://vaibhavshah123.github.io/panchang-life-planner/)** on a phone or computer.
+**[Open the planner](https://vaibhavshah123.github.io/panchang-life-planner/)** on a phone or computer, then add a profile with a name, birth date, birth time and place.
 
-It is a clickable demo with a made-up person and fixed sample dates (the week of 28 December 2026). It does not yet calculate charts for new profiles, and it stores nothing you type.
+**Works now**
 
-To run it locally, download the repository and open `index.html` in a browser.
+- Profiles you create yourself, saved only in your browser, with backup and restore
+- Today (or any date): Good, Mixed or Careful with the reason, Panchang, time windows, yogas, transits and dasha
+- Month calendar of verdicts
+- D1 and D9 charts, planet table, mahadasha and antardasha
+
+**Not built yet:** detailed day text, the 12 areas of life, remedies, good-date lists, journal, the 60-day test and other divisional charts. The Do and Avoid lines are general ones for each verdict. The sections below describe the full design.
+
+**Privacy:** birth details stay on your device. Clearing browser data deletes them, so keep a backup. Searching for a place sends the place name to [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) (location data from GeoNames).
+
+**Design demo:** [the full screen designs](https://vaibhavshah123.github.io/panchang-life-planner/demo/index.html), with a made-up person and fixed dates.
 
 ## What is in this repository
 
 | Path | Contents |
 |---|---|
-| `*.html`, `support.js` | The demo web app |
-| `engine/` | Calculation scripts for the sample person: chart, dasha, verdicts, yogas and accuracy checks |
+| `index.html`, `app/` | The planner: `engine.js` calculates, `app.js` draws the screens |
+| `vendor/` | [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT) |
+| `demo/` | Clickable design demo |
+| `engine/` | Earlier calculation and accuracy-check scripts |
 | `design/` | Source screen designs |
 | `docs/` | [Plan](docs/plan.md) and [rule book](docs/rule-book.md) |
 
-To run the calculations:
-
-```bash
-cd engine
-npm install
-node vd.js                 # midday Moon for each day, Dec 2026 to Feb 2027
-node dasha.js              # Vimshottari dasha
-python3 -c "import verdict; print(verdict.verdict('2026-12-28'))"
-```
-
-`check.py` also needs `pip install pyswisseph`.
+To run it locally, download the repository and open `index.html` in a browser. Sunrise times may differ by a few minutes from a printed panchang.
 
 ## What it does
 
@@ -199,7 +200,7 @@ These checks cover the astronomy, not whether astrology predicts anything.
 
 ## Privacy
 
-Birth details are personal data. The suggested first version keeps profiles on the user's own device, with a backup file, since GitHub Pages has no server or database. Do not commit real people's birth details to this repository.
+Birth details are personal data. Profiles are kept on the user's own device, with a backup file. Do not commit real people's birth details to this repository.
 
 ## Sources
 

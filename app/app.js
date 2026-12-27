@@ -1,0 +1,288 @@
+(function () {
+  const E = window.Engine, $ = s => document.querySelector(s);
+  const KEY = 'plp.profiles.v1', DEVICE_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  /* Cities offered without a search, and when the search cannot be reached. */
+  const CITIES = [['Mumbai',19.076,72.877],['Delhi',28.614,77.209],['Bengaluru',12.972,77.595],['Kolkata',22.573,88.364],['Chennai',13.083,80.27],['Hyderabad',17.385,78.487],['Ahmedabad',23.023,72.571],['Pune',18.52,73.857],['Surat',21.17,72.831],['Jaipur',26.912,75.787],['Lucknow',26.847,80.946],['Varanasi',25.318,82.974]]
+    .map(([name, lat, lon]) => ({ name: name + ', India', lat, lon, zone: 'Asia/Kolkata' }));
+
+  /* ---------- storage: this device only ---------- */
+  function validPlace(p) {
+    if (!p || typeof p.name !== 'string' || !isFinite(p.lat) || !isFinite(p.lon) || Math.abs(p.lat) > 90 || Math.abs(p.lon) > 180) return false;
+    try { E.offset(0, p.zone); return typeof p.zone === 'string'; } catch (e) { return false; }
+  }
+  const validProfile = p => !!(p && typeof p.id === 'string' && typeof p.name === 'string' && p.birth && /^\d{4}-\d\d-\d\d$/.test(p.birth.date) &&
+    /^\d\d:\d\d$/.test(p.birth.time) && validPlace(p.birth.place) && validPlace(p.now));
+  let store = { profiles: [], active: null }, canSave = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved) store = { profiles: (saved.profiles || []).filter(validProfile), active: saved.active };
+  } catch (e) { canSave = false; }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(store)); canSave = true; }
+    catch (e) { canSave = false; }
+  }
+  const active = () => store.profiles.find(p => p.id === store.active) || store.profiles[0];
+
+  /* ---------- formatting ---------- */
+  const fmt = (ms, zone, opt) => new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: zone }, opt)).format(new Date(ms));
+  const clock = (ms, zone, date) => fmt(ms, zone, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) +
+    (date && E.localDate(ms, zone) !== date ? ' (' + fmt(ms, zone, { day: 'numeric', month: 'short' }) + ')' : '');
+  const day = (ms, zone) => fmt(ms, zone || 'UTC', { day: 'numeric', month: 'short', year: 'numeric' });
+  const noon = date => Date.parse(date + 'T12:00:00Z');
+  const shift = (date, days) => new Date(noon(date) + days * 864e5).toISOString().slice(0, 10);
+  const row = (a, b) => `<div class="row"><span>${a}</span><b>${b}</b></div>`;
+  const card = (title, body, cls) => `<section class="card ${cls || ''}">${title ? `<h2>${title}</h2>` : ''}${body}</section>`;
+
+  /* the planner's day runs sunrise to sunrise */
+  function currentDay(place) {
+    const now = Date.now(), date = E.localDate(now, place.zone);
+    return now < E.sun(date, place).rise ? shift(date, -1) : date;
+  }
+
+  let chosen = null, month = null, editing = null;
+
+  const ADVICE = {
+    Good: ['Start what you have been putting off: an application, a meeting, or a purchase you have already checked.', 'Starting inside Rahu Kalam or another blocked time.'],
+    Mixed: ['Finish and follow up. Clear routine work and pending bills.', 'Big new starts and hurried spending.'],
+    Careful: ['Keep the day light. Review, rest and clear small items.', 'New ventures, loans, large purchases and arguments.']
+  };
+
+  function today(person, chart) {
+    const place = person.now, z = place.zone, date = chosen || currentDay(place);
+    const p = E.panchang(date, place), v = E.verdict(chart, date, place, p);
+    const span = (a, b) => `${clock(a, z, date)} to ${clock(b, z, date)}`;
+    const list = (arr, name) => arr.map((s, i) => name(s.v) + (i < arr.length - 1 ? ' to ' + clock(s.b, z, date) : '')).join(', then ');
+
+    $('#hero').innerHTML = `<div class="hero-row"><div><div class="big">${p.weekday}</div>
+      <div>${day(noon(date))} · ${esc(place.name)} · sunrise ${clock(p.rise, z)}</div></div>
+      <div><div class="big word">${v.word}</div><div>for ${esc(person.name)}</div></div></div>
+      <div class="dates"><button id="prev" aria-label="Previous day">‹</button><input type="date" id="date" aria-label="Date" value="${date}" min="1900-01-01" max="2099-12-31"><button id="next" aria-label="Next day">›</button><button id="now">Today</button></div>`;
+
+    const blocked = [`Rahu Kalam: ${span(p.rahu.a, p.rahu.b)}`]
+      .concat(p.gandanta.map(g => `Gandanta (Moon at a sign junction): ${span(g.a, g.b)}`))
+      .concat(p.tithiJunctions.map(t => `Tithi gandanta: avoid starting near ${clock(t, z, date)}`))
+      .concat(p.yogas.filter(y => y.avoid).map(y => `${y.anandadi} yoga: ${span(y.avoid.a, y.avoid.b)}${y.moneyCare ? ' (no lending, borrowing or investing)' : ''}`));
+
+    const yogas = p.yogas.map(y => `<div class="row"><span>${E.STARS[y.star]}<br>${span(y.a, y.b)}</span><b>${y.anandadi} (${y.good ? 'favourable' : 'unfavourable'})${y.special.length ? '<br>' + y.special.join(', ') : ''}${y.moneyCare ? '<br>Extra care with money' : ''}</b></div>`).join('');
+
+    const transits = E.transits(chart, (p.rise + p.set) / 2).map(t => row(t.planet, `${t.house} from your Moon · ${t.helpful ? 'helpful' : 'careful'}`)).join('');
+    const sati = [12, 1, 2].includes(E.transits(chart, p.rise)[6].house);
+    const maha = chart.dasha.find(d => noon(date) >= d.a && noon(date) < d.b);
+    const antar = maha && E.periods(maha.i, maha.a, maha.b - maha.a).find(d => noon(date) >= d.a && noon(date) < d.b);
+
+    $('#view').innerHTML =
+      card(`Why ${v.word} for you`,
+        row('Birth-star count · ' + v.taraName, v.tara === 'neutral' ? 'Neutral' : v.tara === 'for' ? 'For' : 'Against') +
+        row(`Moon · house ${v.house} from your Moon`, v.chandra === 'for' ? 'For' : 'Against') +
+        `<div class="note">Both for: Good. Both against, or Moon in the 8th: Careful. Anything else: Mixed.</div>` +
+        (chart.known ? '' : `<div class="warn">Birth time unknown, so 12:00 was used.${chart.unsure ? ' The Moon changed star or sign that day, so this verdict may be wrong.' : ''}</div>`)) +
+      card('Do and avoid', `<div class="do"><b>Do</b><br>${ADVICE[v.word][0]}</div><div class="avoid"><b>Avoid</b><br>${ADVICE[v.word][1]}</div><div class="note">General guidance for a ${v.word} day. Detailed text for each day is not built yet.</div>`) +
+      card('Time windows', (p.abhijit ? `<div class="do"><b>Good · Abhijit</b><br>${span(p.abhijit.a, p.abhijit.b)}</div>` : '<div class="note">Abhijit is not used on a Wednesday.</div>') +
+        blocked.map(b => `<div class="avoid">${b}</div>`).join('')) +
+      card("The day's Panchang",
+        row('Tithi', list(p.tithi, i => `${E.tithiName(i)} (${E.TITHI_GROUP[i % 5]})`)) +
+        row('Nakshatra', list(p.star, i => `${E.STARS[i]} (${E.NATURE[i].toLowerCase()})`)) +
+        row('Yoga', list(p.yoga, i => E.YOGAS[i])) + row('Karana', list(p.karana, E.karanaName)) +
+        row('Sunset', clock(p.set, z))) +
+      card('Vaar + nakshatra yogas', yogas) +
+      card('Background', transits + (maha ? row('Dasha', `${maha.lord} · ${antar.lord}, to ${day(antar.b, z)}`) : '') +
+        (sati ? '<div class="warn">Sade Sati: Saturn is near your Moon sign.</div>' : '') +
+        '<div class="note">These do not change the verdict.</div>');
+
+    $('#date').onchange = e => { if (e.target.value) { chosen = e.target.value; render(); } };
+    $('#prev').onclick = () => { chosen = shift(date, -1); render(); };
+    $('#next').onclick = () => { chosen = shift(date, 1); render(); };
+    $('#now').onclick = () => { chosen = null; render(); };
+  }
+
+  function monthView(person, chart) {
+    const place = person.now, m = month || (chosen || currentDay(place)).slice(0, 7);
+    const [y, mm] = m.split('-').map(Number);
+    const days = new Date(Date.UTC(y, mm, 0)).getUTCDate(), lead = (new Date(Date.UTC(y, mm - 1, 1)).getUTCDay() + 6) % 7;
+    $('#hero').innerHTML = `<div class="big">${fmt(noon(m + '-01'), 'UTC', { month: 'long', year: 'numeric' })}</div><div>for ${esc(person.name)}</div>
+      <div class="dates"><button id="prev" aria-label="Previous month">‹</button><input type="month" id="month" aria-label="Month" value="${m}"><button id="next" aria-label="Next month">›</button></div>`;
+    let cells = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => `<span>${d}</span>`).join('') + '<i></i>'.repeat(lead);
+    for (let d = 1; d <= days; d++) {
+      const date = m + '-' + String(d).padStart(2, '0'), word = E.verdict(chart, date, place).word;
+      cells += `<button class="${word}" data-date="${date}">${d}<small>${word}</small></button>`;
+    }
+    $('#view').innerHTML = card('', `<div class="month">${cells}</div><div class="note">Tap a day to open it.</div>`, 'wide');
+    const go = step => { month = new Date(Date.UTC(y, mm - 1 + step, 1)).toISOString().slice(0, 7); render(); };
+    $('#prev').onclick = () => go(-1); $('#next').onclick = () => go(1);
+    $('#month').onchange = e => { if (e.target.value) { month = e.target.value; render(); } };
+    document.querySelectorAll('[data-date]').forEach(b => (b.onclick = () => { chosen = b.dataset.date; location.hash = 'today'; }));
+  }
+
+  /* North Indian chart: houses are fixed, signs rotate with the lagna */
+  function diagram(asc, points, sign) {
+    const at = [[180,90],[90,40],[40,90],[90,180],[40,270],[90,320],[180,270],[270,320],[320,270],[270,180],[320,90],[270,40]];
+    const first = sign(asc);
+    const text = at.map(([x, y], h) => {
+      const s = (first + h) % 12, names = Object.keys(points).filter(p => sign(points[p]) === s).map(p => p.slice(0, 2));
+      if (h === 0) names.unshift('As');
+      const lines = []; for (let i = 0; i < names.length; i += 3) lines.push(names.slice(i, i + 3).join(' '));
+      return `<text x="${x}" y="${y - 12}" font-size="11" fill="#62506F">${s + 1}</text>` + lines.map((l, i) => `<text x="${x}" y="${y + 4 + i * 14}" font-weight="700">${l}</text>`).join('');
+    }).join('');
+    return `<svg viewBox="0 0 360 360" text-anchor="middle" font-size="13" role="img" aria-label="North Indian birth chart"><path d="M2 2H358V358H2Z M2 2L358 358 M358 2L2 358 M180 2L358 180L180 358L2 180Z" fill="none" stroke="#6B45D6" stroke-width="1.5"/>${text}</svg>`;
+  }
+
+  function chartView(person, c) {
+    const b = person.birth;
+    $('#hero').innerHTML = `<div class="big">${esc(person.name)}</div><div>${day(noon(b.date))} · ${c.known ? b.time : 'time unknown'} · ${esc(b.place.name)}</div>
+      <div>${c.known ? E.SIGNS[E.signOf(c.asc)] + ' lagna · ' : ''}Moon in ${E.SIGNS[c.sign]}, ${E.STARS[c.star]}</div>`;
+    const deg = l => `${Math.floor(l % 30)}°${String(Math.floor((l % 1) * 60)).padStart(2, '0')}′`;
+    const entries = (c.known ? [['Asc', c.asc]] : []).concat(Object.entries(c.points));
+    const table = `<table><tr><th></th><th>Sign</th><th>Nakshatra · pada</th>${c.known ? '<th>House</th>' : ''}</tr>` + entries.map(([name, l]) =>
+      `<tr><td><b>${name}</b></td><td>${E.SIGNS[E.signOf(l)]} ${deg(l)}</td><td>${E.STARS[E.starOf(l)]} ${Math.floor(l / (10 / 3)) % 4 + 1}</td>${c.known ? `<td>${(E.signOf(l) - E.signOf(c.asc) + 12) % 12 + 1}</td>` : ''}</tr>`).join('') + '</table>';
+    const now = Date.now(), maha = c.dasha.find(d => now >= d.a && now < d.b);
+    const rows = (arr) => arr.map(d => row((now >= d.a && now < d.b ? '▶ ' : '') + d.lord, `${day(Math.max(d.a, c.ms), b.place.zone)} to ${day(d.b, b.place.zone)}`)).join('');
+    $('#view').innerHTML =
+      (c.known ? card('D1 · Rashi', diagram(c.asc, c.points, E.signOf)) + card('D9 · Navamsha', diagram(c.asc, c.points, E.navamsa))
+        : card('Charts', '<div class="warn">A birth time is needed for the lagna and house charts.</div>')) +
+      card('Planets at birth', table) +
+      card('Mahadasha', rows(c.dasha.filter(d => d.b > c.ms))) +
+      (maha ? card(`Antardasha in ${maha.lord}`, rows(E.periods(maha.i, maha.a, maha.b - maha.a).filter(d => d.b > c.ms))) : '');
+  }
+
+  /* ---------- profiles ---------- */
+  function placeBox(id, label, place) {
+    return `<label for="${id}">${label}</label><input id="${id}" autocomplete="off" placeholder="Type a town or city" list="cities" value="${esc(place ? place.name : '')}">
+      <button type="button" class="btn quiet" data-search="${id}" style="margin-top:6px">Search place</button><div id="${id}-hits"></div>
+      <div class="note" id="${id}-set">${place ? describe(place) : ''}</div>`;
+  }
+  const describe = p => `Selected: ${esc(p.name)} (${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}, ${esc(p.zone)})`;
+
+  function profilesView() {
+    const p = store.profiles.find(x => x.id === editing);
+    const picked = { birth: p && p.birth.place, now: p && p.now };
+    $('#hero').innerHTML = `<div class="big">Profiles</div><div>Saved only on this device</div>`;
+    const people = store.profiles.map(x => `<div class="row"><span><b style="color:#2A1022">${esc(x.name)}</b><br>${day(noon(x.birth.date))} · ${esc(x.birth.place.name)}</span>
+      <span><button class="btn quiet" data-edit="${esc(x.id)}">Edit</button> <button class="btn quiet" data-remove="${esc(x.id)}">Delete</button></span></div>`).join('');
+    const opt = (v, cur, text) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${text || v}</option>`;
+    const zones = (Intl.supportedValuesOf ? Intl.supportedValuesOf('timeZone') : ['Asia/Kolkata']).map(z => `<option value="${z}">`).join('');
+
+    $('#view').innerHTML =
+      card(p ? 'Edit ' + esc(p.name) : 'Add a person', `<form id="form" novalidate>
+        <datalist id="cities">${CITIES.map(c => `<option value="${c.name}">`).join('')}</datalist><datalist id="zones">${zones}</datalist>
+        <label for="name">Name</label><input id="name" maxlength="60" value="${esc(p ? p.name : '')}">
+        <label for="gender">Gender</label><select class="field" id="gender">${['Female','Male','Other','Prefer not to say'].map(g => opt(g, p && p.gender)).join('')}</select>
+        <div class="two"><div><label for="bdate">Date of birth</label><input type="date" id="bdate" min="1900-01-01" max="${E.localDate(Date.now(), DEVICE_ZONE)}" value="${p ? p.birth.date : ''}"></div>
+        <div><label for="btime">Time of birth</label><input type="time" id="btime" value="${p ? p.birth.time : ''}"></div></div>
+        <label for="certainty">How sure is the time?</label><select class="field" id="certainty">${opt('exact', p && p.birth.certainty, 'From a birth record')}${opt('approximate', p && p.birth.certainty, 'Approximate')}${opt('unknown', p && p.birth.certainty, 'I do not know it')}</select>
+        ${placeBox('birth', 'Place of birth', picked.birth)}
+        <label><input type="checkbox" id="same" ${!p || p.now.name === p.birth.place.name ? 'checked' : ''}>Lives in the same place now</label>
+        <div id="nowbox">${placeBox('now', 'Where do they live now?', picked.now)}</div>
+        <details style="margin-top:10px"><summary>Place not found? Enter it by hand</summary>
+          <label for="mname">Place name</label><input id="mname"><div class="two"><div><label for="mlat">Latitude</label><input id="mlat" inputmode="decimal" placeholder="19.076"></div><div><label for="mlon">Longitude</label><input id="mlon" inputmode="decimal" placeholder="72.877"></div></div>
+          <label for="mzone">Time zone</label><input id="mzone" list="zones" value="Asia/Kolkata">
+          <div class="two" style="margin-top:8px"><button type="button" class="btn quiet" data-manual="birth">Use as birth place</button><button type="button" class="btn quiet" data-manual="now">Use as home now</button></div></details>
+        <div class="error" id="error" role="alert"></div>
+        <button class="btn full">Save profile</button>
+        ${p ? '<button type="button" class="btn quiet full" id="cancel">Cancel</button>' : ''}</form>`) +
+      card('Saved on this device', (people || '<div class="note">No profiles yet.</div>') +
+        (canSave ? '' : '<div class="error">This browser is blocking storage, so profiles will be lost when the page closes.</div>') +
+        `<div class="two" style="margin-top:14px"><button class="btn quiet" id="export">Back up to a file</button><button class="btn quiet" id="import">Restore a backup</button></div><input type="file" id="file" accept="application/json" hidden>
+        <div class="note">Profiles stay in this browser and are not sent to us. Clearing browser data deletes them, so keep a backup. A place search sends only the place name to Open-Meteo.</div>`);
+
+    const error = m => ($('#error').textContent = m);
+    const choose = (id, place) => { picked[id] = place; $('#' + id).value = place.name; $('#' + id + '-hits').innerHTML = ''; $('#' + id + '-set').innerHTML = describe(place); };
+    const same = () => ($('#nowbox').hidden = $('#same').checked);
+    $('#same').onchange = same; same();
+
+    ['birth', 'now'].forEach(id => {
+      const box = $('#' + id), hits = $('#' + id + '-hits');
+      box.oninput = () => { picked[id] = CITIES.find(c => c.name === box.value) || null; $('#' + id + '-set').innerHTML = picked[id] ? describe(picked[id]) : ''; };
+      box.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); search(); } };
+      async function search() {
+        const q = box.value.split(',')[0].trim();
+        if (q.length < 2) return (hits.textContent = 'Type at least two letters.');
+        hits.textContent = 'Searching…';
+        let found = [];
+        try {
+          const res = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=' + encodeURIComponent(q));
+          if (!res.ok) throw new Error(res.status);
+          found = ((await res.json()).results || []).map(r => ({ name: [r.name, r.admin1, r.country].filter(Boolean).join(', '), lat: r.latitude, lon: r.longitude, zone: r.timezone })).filter(validPlace);
+        } catch (e) {
+          found = CITIES.filter(c => c.name.toLowerCase().startsWith(q.toLowerCase()));
+          if (!found.length) return (hits.textContent = 'Search is not reachable. Enter the place by hand below.');
+        }
+        if (!found.length) return (hits.textContent = 'No match. Try another spelling, or enter it by hand below.');
+        hits.innerHTML = found.map((f, i) => `<button type="button" class="hit" data-i="${i}">${esc(f.name)}</button>`).join('');
+        hits.querySelectorAll('button').forEach(h => (h.onclick = () => choose(id, found[h.dataset.i])));
+      }
+      document.querySelector(`[data-search="${id}"]`).onclick = search;
+    });
+    document.querySelectorAll('[data-manual]').forEach(btn => (btn.onclick = () => {
+      const num = id => ($(id).value.trim() === '' ? NaN : Number($(id).value));
+      const place = { name: $('#mname').value.trim(), lat: num('#mlat'), lon: num('#mlon'), zone: $('#mzone').value.trim() };
+      if (!place.name || !validPlace(place)) return error('Give a place name, a latitude, a longitude and a listed time zone.');
+      error('');
+      if (btn.dataset.manual === 'now') { $('#same').checked = false; same(); }
+      choose(btn.dataset.manual, place);
+    }));
+
+    $('#form').onsubmit = e => {
+      e.preventDefault();
+      const certainty = $('#certainty').value;
+      const person = {
+        id: p ? p.id : Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+        name: $('#name').value.trim(), gender: $('#gender').value,
+        birth: { date: $('#bdate').value, time: certainty === 'unknown' ? '12:00' : $('#btime').value, certainty, place: picked.birth },
+        now: $('#same').checked ? picked.birth : picked.now
+      };
+      if (!person.name) return error('Enter a name.');
+      if (!person.birth.date) return error('Enter the date of birth.');
+      if (!person.birth.time) return error('Enter the time of birth, or choose “I do not know it”.');
+      if (!person.birth.place) return error('Choose the birth place: search and tap a result.');
+      if (!person.now) return error('Choose where they live now.');
+      if (!validProfile(person)) return error('Please check the date and time.');
+      try { E.chart(person); E.sun(E.localDate(Date.now(), person.now.zone), person.now); }
+      catch (err) { return error(err.message); }
+      store.profiles = p ? store.profiles.map(x => (x.id === p.id ? person : x)) : store.profiles.concat(person);
+      store.active = person.id; editing = null; chosen = null; month = null; save();
+      location.hash = 'today';
+    };
+    if (p) $('#cancel').onclick = () => { editing = null; render(); };
+    document.querySelectorAll('[data-edit]').forEach(b => (b.onclick = () => { editing = b.dataset.edit; render(); window.scrollTo(0, 0); }));
+    document.querySelectorAll('[data-remove]').forEach(b => (b.onclick = () => {
+      const x = store.profiles.find(q => q.id === b.dataset.remove);
+      if (!confirm(`Delete ${x.name}'s profile from this device? This cannot be undone.`)) return;
+      store.profiles = store.profiles.filter(q => q !== x); if (editing === x.id) editing = null; save(); render();
+    }));
+    $('#export').onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(store, null, 1)], { type: 'application/json' }));
+      a.download = 'life-planner-profiles.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    $('#import').onclick = () => $('#file').click();
+    $('#file').onchange = async e => {
+      try {
+        const data = JSON.parse(await e.target.files[0].text()), good = data.profiles.filter(validProfile);
+        if (!good.length) throw new Error();
+        const ids = new Set(good.map(x => x.id));
+        store.profiles = store.profiles.filter(x => !ids.has(x.id)).concat(good);
+        store.active = store.active || good[0].id; save(); render();
+      } catch (err) { error('That file is not a profile backup.'); }
+    };
+  }
+
+  function render() {
+    const view = (location.hash || '#today').slice(1), person = active();
+    const name = !person ? 'profiles' : ['today', 'month', 'chart', 'profiles'].includes(view) ? view : 'today';
+    document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.hash === '#' + name));
+    const who = $('#who');
+    who.innerHTML = store.profiles.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+    who.hidden = !person; if (person) who.value = person.id;
+    who.onchange = () => { store.active = who.value; chosen = null; month = null; editing = null; save(); render(); };
+    try {
+      if (name === 'profiles') profilesView();
+      else ({ today, month: monthView, chart: chartView })[name](person, E.chart(person));
+    } catch (err) {
+      $('#view').innerHTML = card('Could not calculate', `<p>${esc(err.message)}</p><a href="#profiles">Check the profile</a>`);
+    }
+  }
+  window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+  render();
+})();

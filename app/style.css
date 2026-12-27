@@ -1,0 +1,46 @@
+*{box-sizing:border-box}
+body{margin:0;font:400 15px/1.5 'DM Sans',system-ui,sans-serif;color:#2A1022;background:radial-gradient(600px 600px at 0 500px,rgba(255,190,90,.28),transparent 70%),radial-gradient(600px 600px at 100% 900px,rgba(150,120,255,.26),transparent 70%),#FBF5FF;min-height:100vh;padding-bottom:84px}
+h1,h2,.serif{font-family:'Fraunces',Georgia,serif;font-weight:600;margin:0}
+h2{font-size:19px;margin-bottom:10px}
+header{color:#fff;padding:14px 16px 72px;border-radius:0 0 40px 40px;background:radial-gradient(ellipse 55% 60% at 88% 6%,rgba(255,196,92,.8),transparent 70%),radial-gradient(ellipse 70% 55% at 0 100%,rgba(255,86,146,.6),transparent 72%),linear-gradient(162deg,#1B1454,#3D2A9E 48%,#7A35B5 82%,#B44A9C)}
+header>*,main,footer{max-width:960px;margin-left:auto;margin-right:auto}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;font:600 18px 'Fraunces',serif;margin-bottom:18px}
+.bar select{max-width:55%;min-height:44px;border:0;border-radius:999px;background:#F6C453;color:#2A1022;font:700 14px 'DM Sans',sans-serif;padding:0 14px}
+.big{font:600 clamp(38px,10vw,58px)/1.1 'Fraunces',serif}
+.hero-row{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.word{color:#FFD97A}
+.dates{display:flex;gap:8px;margin-top:14px;align-items:center;flex-wrap:wrap}
+.dates input,.dates button{min-height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.16);color:#fff;font:700 14px 'DM Sans',sans-serif;padding:0 16px;color-scheme:dark}
+main{margin-top:-48px;padding:0 12px;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-items:start;position:relative}
+.card{background:rgba(255,255,255,.86);border:1px solid #fff;border-radius:24px;padding:16px;box-shadow:0 14px 40px rgba(90,40,170,.12);min-width:0;overflow-x:auto}
+.wide{grid-column:1/-1}
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #EFE6F8;font-size:14px}
+.row span:first-child{color:#62506F}
+.row b{text-align:right}
+.do{background:#DCEFE3;border-radius:16px;padding:12px;margin-bottom:8px}
+.avoid{background:#FBDFD8;border-radius:16px;padding:12px;margin-bottom:8px}
+.warn{background:#FDF0CC;border-radius:14px;padding:10px 12px;margin-top:8px;font-size:13px}
+.note{font-size:12px;color:#62506F;margin-top:8px}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.month button,.month span{min-height:52px;border:0;border-radius:12px;font:700 15px 'DM Sans',sans-serif;color:#2A1022;padding:4px 0}
+.month span{min-height:0;font-size:12px;color:#62506F}
+.month small{display:block;font-size:10px;font-weight:500}
+.Good{background:#DCEFE3}.Mixed{background:#FBEBC0}.Careful{background:#FBDFD8}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{text-align:left;padding:6px 4px;border-bottom:1px solid #EFE6F8}
+label{display:block;font-weight:700;font-size:13px;margin:12px 0 4px}
+input,select.field{width:100%;min-height:44px;border-radius:14px;border:1.5px solid #D9C9F0;background:#fff;padding:0 12px;font:400 15px 'DM Sans',sans-serif;color:#2A1022}
+input[type=checkbox]{width:auto;min-height:0;margin-right:8px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.btn{min-height:46px;border:0;border-radius:999px;background:#F6C453;color:#2A1022;font:700 15px 'DM Sans',sans-serif;padding:0 20px;cursor:pointer}
+.btn.quiet{background:#EDE9FD}
+.btn.full{width:100%;margin-top:16px}
+.hit{display:block;width:100%;text-align:left;border:0;border-radius:12px;background:#EDE9FD;padding:10px 12px;margin-top:6px;font:400 14px 'DM Sans',sans-serif;color:#2A1022}
+.error{color:#A32D25;font-weight:700;font-size:13px;margin-top:10px}
+svg{max-width:360px;width:100%;display:block;margin:0 auto}
+nav{position:fixed;left:8px;right:8px;bottom:8px;max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:rgba(255,255,255,.95);border-radius:999px;box-shadow:0 8px 30px rgba(60,20,120,.25);text-align:center;overflow:hidden;z-index:2}
+nav a{padding:16px 0;text-decoration:none;color:#62506F;font-weight:700;font-size:13px}
+nav a.on{background:#FDF0CC;color:#3D3BC4}
+footer{font-size:12px;color:#62506F;text-align:center;padding:24px 16px}
+a{color:#3D3BC4}
+.dates input{width:auto;min-width:0}
