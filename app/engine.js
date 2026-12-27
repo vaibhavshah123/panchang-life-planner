@@ -166,7 +166,39 @@
     return { date, wd, weekday: WEEKDAYS[wd], rise, set, next, star, tithi, yoga, karana, rahu, abhijit, gandanta, tithiJunctions, yogas };
   }
 
-  /* ---------- transits (background only) ---------- */
+  /* ---------- lunar month ---------- */
+  const MONTHS = ['Chaitra','Vaishakha','Jyeshtha','Ashadha','Shravana','Bhadrapada','Ashwin','Kartika','Margashirsha','Pausha','Magha','Phalguna'];
+  /* amanta: new moon to new moon, named from the Sun's sign at the opening new moon */
+  function lunarMonth(ms) {
+    const newMoon = (from, days) => A.SearchMoonPhase(0, new Date(from), days).date.getTime();
+    let start = newMoon(ms, -31);
+    const end = newMoon(start + DAY, 31);
+    const sign = x => signOf(longitude('Sun', x));
+    const i = (sign(start) + 1) % 12, krishna = elongation(ms) >= 180;
+    return { amanta: MONTHS[i], adhika: sign(start) === sign(end), krishna, purnimanta: MONTHS[krishna && sign(start) !== sign(end) ? (i + 1) % 12 : i] };
+  }
+
+  /* ---------- the twelve areas of life (the planner's own weighting) ---------- */
+  const WEIGHT = { Sun: 1, Moon: 3, Mars: 2, Mercury: 1, Jupiter: 3, Venus: 1, Saturn: 3, Rahu: 2, Ketu: 2 };
+  const ASPECTS = { Mars: [4,7,8], Jupiter: [5,7,9], Saturn: [3,7,10] };
+  function areas(natal, ms) {
+    const base = natal.asc === null ? natal.sign : signOf(natal.asc);
+    const list = Array.from({ length: 12 }, (_, i) => ({ house: i + 1, weight: 0, helpful: 0, careful: 0, causes: [] }));
+    transits(natal, ms).forEach(t => {
+      const here = (signOf(t.l) - base + 12) % 12;
+      const add = (index, w, how) => {
+        const a = list[index % 12];
+        a.weight += w; a[t.helpful ? 'helpful' : 'careful'] += w;
+        a.causes.push({ planet: t.planet, how, helpful: t.helpful });
+      };
+      add(here, WEIGHT[t.planet], 'here');
+      (ASPECTS[t.planet] || [7]).forEach(k => add(here + k - 1, WEIGHT[t.planet] / 2, 'aspects'));
+    });
+    list.forEach(a => (a.tone = !a.weight ? 'Quiet' : a.helpful > a.careful ? 'Helpful' : a.careful > a.helpful ? 'Careful' : 'Mixed'));
+    return list;
+  }
+
+  /* ---------- transits ---------- */
   const FAVOURABLE = { Sun: [3,6,10,11], Moon: [1,3,6,7,10,11], Mars: [3,6,11], Mercury: [2,4,6,8,10,11], Jupiter: [2,5,7,9,11], Venus: [1,2,3,4,5,8,9,11,12], Saturn: [3,6,11], Rahu: [3,6,11], Ketu: [3,6,11] };
   function transits(natal, ms) {
     return PLANETS.map(p => {
@@ -176,5 +208,5 @@
   }
 
   return { SIGNS, STARS, NATURE, TARA, YOGAS, PLANETS, TITHI_GROUP, toUtc, offset, localDate, longitude, ascendant, starOf, signOf, navamsa,
-    chart, periods, sun, panchang, verdict, transits, tithiName, karanaName, yogasFor, anandadi };
+    chart, periods, sun, panchang, lunarMonth, areas, verdict, transits, tithiName, karanaName, yogasFor, anandadi };
 });

@@ -49,14 +49,81 @@
     Careful: ['Keep the day light. Review, rest and clear small items.', 'New ventures, loans, large purchases and arguments.']
   };
 
+  /* [name, helpful: message, do, avoid], [careful: message, do, avoid] */
+  const AREAS = [
+    ['Self', ['Energy supports you.', 'Take care of one personal matter you have put off.', 'Taking on more than you can finish.'], ['You may feel tense or rushed.', 'Pause before replying. Keep the schedule light.', 'Arguing to prove a point.']],
+    ['Money, family', ['Money and family talk can go smoothly.', 'Pay a pending bill or settle a family matter.', 'Lending a large sum.'], ['Money or family talk may strain.', 'Check balances and dues before spending.', 'Lending, or harsh words at home.']],
+    ['Courage, effort', ['Effort pays.', 'Finish one hard task.', 'Pushing others at your pace.'], ['Effort meets friction.', 'Do one hard task, slowly and fully.', 'Sharp messages to colleagues or siblings.']],
+    ['Home, mother', ['Home is a good place to put attention.', 'Sort papers at home. Call your mother.', 'Signing anything on property without reading it.'], ['Home may need patience.', 'Handle one household chore calmly.', 'Property decisions and arguments at home.']],
+    ['Creativity, children', ['Ideas flow.', 'Work on an idea, or give time to children.', 'Speculation.'], ['Judgement on risky choices is weak.', "Review ideas and children's schoolwork calmly.", 'Speculation and impulse bets.']],
+    ['Work, health', ['Good for routine work and health.', 'Clear the backlog. Book a check-up.', 'Skipping meals or sleep.'], ['Workload or health needs care.', 'Prioritise, and rest on time.', 'Overwork and ignoring discomfort.']],
+    ['Partnership', ['Cooperation is easier.', 'Talk through a shared plan.', 'Deciding for both of you.'], ['Partners and clients may push back.', 'Listen first and confirm terms in writing.', 'Starting a new agreement.']],
+    ['Change, risk', ['Good for quiet research.', 'Check insurance, passwords and documents.', 'Sharing private information.'], ['Surprises are possible.', 'Keep a buffer of time and money.', 'Risky travel, shortcuts and new debt.']],
+    ['Luck, learning', ['Learning and advice help.', 'Study, or ask a senior for guidance.', 'Relying on luck alone.'], ['Advice and plans may mislead.', 'Verify what you are told before acting.', 'Committing to long travel.']],
+    ['Career', ['Work can get noticed.', 'Send the update your senior is waiting for.', 'Claiming credit loudly.'], ['Work is under scrutiny.', 'Double-check before you submit.', 'Confronting seniors.']],
+    ['Gains, friends', ['Contacts can help.', 'Follow up with one useful contact.', "Agreeing to a friend's money scheme."], ['Expected gains may slip.', 'Confirm promises in writing.', 'Lending to friends.']],
+    ['Rest, expenses', ['A day for closing and rest.', 'Close old items, note every expense, sleep on time.', 'Big purchases and new launches.'], ['Spending and tiredness can rise.', 'Set a spending limit and sleep early.', 'Impulse buys and late nights.']]
+  ];
+  const RESULT = { Ananda: 'success', Kaladanda: 'danger', Dhumra: 'unhappiness', Prajapati: 'good fortune', Saumya: 'happiness', Dhwanksha: 'loss of wealth', Dhwaja: 'good fortune', Shrivatsa: 'prosperity', Vajra: 'decline', Mudgara: 'loss of wealth', Chhatra: 'honour', Mitra: 'support', Manasa: 'good fortune', Padma: 'gain of wealth', Lumbaka: 'loss of wealth', Utpata: 'danger', Mrityu: 'danger', Kana: 'trouble', Siddhi: 'success', Shubha: 'well-being', Amrita: 'honour', Musala: 'loss of wealth', Gada: 'fear', Matanga: 'family growth', Rakshasa: 'hardship', Chara: 'success', Sthira: 'good for a house', Pravardhamana: 'good for marriage' };
+  const SPECIAL = {
+    'Amrit Siddhi': ['Start important work, sign papers, invest.', 'Starting inside Rahu Kalam.'],
+    'Sarvartha Siddhi': ['Begin the task you want to succeed: applications, purchases, meetings.', 'Rahu Kalam and Vishti karana.'],
+    'Guru Pushya': ['Buy gold, start study, open savings or a business.', 'Treating it as a reason to borrow.'],
+    'Ravi Pushya': ['Start health or spiritual practice.', 'Treating it as a reason to borrow.'],
+    Dwipushkar: ['Do what you want repeated: save, invest, repay.', 'Borrowing, spending on repairs or anything you do not want again.'],
+    Tripushkar: ['Do what you want repeated: save, invest, repay, buy gold.', 'Borrowing, lending in haste, quarrels.'],
+    Yamaghanta: ['Routine work only.', 'New work, important travel and money deals.']
+  };
+  const lines = (yes, no) => `<div><b class="yes">Do:</b> ${yes}<br><b class="no">Avoid:</b> ${no}</div>`;
+
+  /* the verdict comes first: only a Good day lets a yoga open a new start */
+  function yogaAdvice(y, good, span, clockAt) {
+    if (y.avoid && y.avoid.a === y.a && y.avoid.b === y.b) return lines('Keep to routine work and pending items.', 'New work, money deals and important travel in this period.');
+    if (y.avoid) return lines(good ? `Routine work first. Begin what matters after ${clockAt(y.avoid.b)}.` : 'Routine work and finishing what is started.',
+      `Important starts from ${span(y.avoid.a, y.avoid.b)}.${y.moneyCare ? ' No lending, borrowing or investing in that window; extra care with money all period.' : ''}`);
+    if (!y.good) return lines('Routine work and finishing what is started.', 'Big new starts.');
+    if (!good) return lines('Good for finishing applications, meetings and purchases already under way.', 'Nothing specific.');
+    if (y.anandadi === 'Sthira') return lines('House matters, repairs, settling something for the long term.', 'Nothing specific.');
+    if (y.anandadi === 'Pravardhamana') return lines('Marriage talks and anything meant to grow.', 'Nothing specific.');
+    return lines('Good for important work: applications, meetings, purchases.', 'Nothing specific.');
+  }
+
+  function yogaCard(p, good, span, clockAt) {
+    const pill = (text, ok) => `<span class="pill ${ok ? 'Good' : 'Careful'}">${text}</span>`;
+    const blocks = p.yogas.map(y => `<div class="yoga"><b>${p.weekday} + ${E.STARS[y.star]}</b> <span class="when">${span(y.a, y.b)}</span>
+      <div>${pill(y.anandadi + ' (Anandadi)', y.good)}${y.special.map(n => pill(n, n !== 'Yamaghanta')).join('')}</div>
+      <div class="when">${y.anandadi}: ${RESULT[y.anandadi]}</div>
+      ${yogaAdvice(y, good, span, clockAt)}
+      ${y.special.map(n => `<div class="special"><b>${n}</b>${lines(!good && n !== 'Yamaghanta' ? 'Use it to finish or repeat what is already under way.' : SPECIAL[n][0], SPECIAL[n][1])}</div>`).join('')}</div>`).join('');
+    return card("Today's vaar + nakshatra yogas", blocks + `<div class="note">Results and skip periods follow the traditional Anandadi list; the Do and Avoid wording is the planner's suggestion.${p.yogas.some(y => y.special.length) ? '' : ' No Siddhi yoga today.'}${good ? '' : ' The day is not rated Good, so no yoga here opens a new start.'}</div>`, 'wide');
+  }
+
+  function actionsCard(chart, ms) {
+    const all = E.areas(chart, ms);
+    const top = all.slice().sort((a, b) => b.weight - a.weight || a.house - b.house).slice(0, 3);
+    const block = (a, i) => {
+      const [name, helpful, careful] = AREAS[a.house - 1];
+      const good = a.tone === 'Helpful', bad = a.tone === 'Careful';
+      const text = a.tone === 'Quiet' ? ['No planet touches this area today.', 'Keep to your usual routine.', 'Forcing a decision.']
+        : good ? helpful : bad ? careful : [helpful[0] + ' Some care is needed.', helpful[1], careful[2]];
+      return `<div class="action ${good ? 'Good' : bad ? 'Careful' : 'Mixed'}"><b>${i === null ? '' : i + 1 + '. '}${name} · house ${a.house} · ${a.tone}</b><div>${text[0]}</div>${lines(text[1], text[2])}
+        <div class="when">${a.causes.map(c => `${c.planet} ${c.how} (${c.helpful ? 'helpful' : 'careful'})`).join(', ')}</div></div>`;
+    };
+    return card('Your 3 actions today', top.map(block).join('') +
+      `<details><summary>All 12 areas of life</summary>${all.map(a => block(a, null)).join('')}</details>` +
+      `<div class="note">The three busiest areas of your chart today. Houses are counted from your ${chart.asc === null ? 'Moon sign, because the birth time is unknown' : 'birth lagna'}. This weighting is the planner's own method. The day's verdict comes first.</div>`, 'wide');
+  }
+
   function today(person, chart) {
     const place = person.now, z = place.zone, date = chosen || currentDay(place);
     const p = E.panchang(date, place), v = E.verdict(chart, date, place, p);
     const span = (a, b) => `${clock(a, z, date)} to ${clock(b, z, date)}`;
+    const month = E.lunarMonth(p.rise);
     const list = (arr, name) => arr.map((s, i) => name(s.v) + (i < arr.length - 1 ? ' to ' + clock(s.b, z, date) : '')).join(', then ');
 
     $('#hero').innerHTML = `<div class="hero-row"><div><div class="big">${p.weekday}</div>
-      <div>${day(noon(date))} · ${esc(place.name)} · sunrise ${clock(p.rise, z)}</div></div>
+      <div>${day(noon(date))} · ${esc(place.name)} · sunrise ${clock(p.rise, z)}</div>
+      <div class="sunrise">At sunrise: <b>${month.adhika ? 'Adhika ' : ''}${month.amanta}</b>${month.purnimanta === month.amanta ? '' : ` (${month.purnimanta} in the purnimanta count)`} · <b>${E.tithiName(p.tithi[0].v)}</b> · <b>${E.STARS[p.star[0].v]}</b> nakshatra</div></div>
       <div><div class="big word">${v.word}</div><div>for ${esc(person.name)}</div></div></div>
       <div class="dates"><button id="prev" aria-label="Previous day">‹</button><input type="date" id="date" aria-label="Date" value="${date}" min="1900-01-01" max="2099-12-31"><button id="next" aria-label="Next day">›</button><button id="now">Today</button></div>`;
 
@@ -65,20 +132,14 @@
       .concat(p.tithiJunctions.map(t => `Tithi gandanta: avoid starting near ${clock(t, z, date)}`))
       .concat(p.yogas.filter(y => y.avoid).map(y => `${y.anandadi} yoga: ${span(y.avoid.a, y.avoid.b)}${y.moneyCare ? ' (no lending, borrowing or investing)' : ''}`));
 
-    const yogas = p.yogas.map(y => `<div class="row"><span>${E.STARS[y.star]}<br>${span(y.a, y.b)}</span><b>${y.anandadi} (${y.good ? 'favourable' : 'unfavourable'})${y.special.length ? '<br>' + y.special.join(', ') : ''}${y.moneyCare ? '<br>Extra care with money' : ''}</b></div>`).join('');
-
-    const transits = E.transits(chart, (p.rise + p.set) / 2).map(t => row(t.planet, `${t.house} from your Moon · ${t.helpful ? 'helpful' : 'careful'}`)).join('');
-    const sati = [12, 1, 2].includes(E.transits(chart, p.rise)[6].house);
-    const maha = chart.dasha.find(d => noon(date) >= d.a && noon(date) < d.b);
-    const antar = maha && E.periods(maha.i, maha.a, maha.b - maha.a).find(d => noon(date) >= d.a && noon(date) < d.b);
-
     $('#view').innerHTML =
       card(`Why ${v.word} for you`,
         row('Birth-star count · ' + v.taraName, v.tara === 'neutral' ? 'Neutral' : v.tara === 'for' ? 'For' : 'Against') +
         row(`Moon · house ${v.house} from your Moon`, v.chandra === 'for' ? 'For' : 'Against') +
         `<div class="note">Both for: Good. Both against, or Moon in the 8th: Careful. Anything else: Mixed.</div>` +
         (chart.known ? '' : `<div class="warn">Birth time unknown, so 12:00 was used.${chart.unsure ? ' The Moon changed star or sign that day, so this verdict may be wrong.' : ''}</div>`)) +
-      card('Do and avoid', `<div class="do"><b>Do</b><br>${ADVICE[v.word][0]}</div><div class="avoid"><b>Avoid</b><br>${ADVICE[v.word][1]}</div><div class="note">General guidance for a ${v.word} day. Detailed text for each day is not built yet.</div>`) +
+      actionsCard(chart, (p.rise + p.set) / 2) +
+      card('Do and avoid', `<div class="do"><b>Do</b><br>${ADVICE[v.word][0]}</div><div class="avoid"><b>Avoid</b><br>${ADVICE[v.word][1]}</div><div class="note">General guidance for a ${v.word} day. </div>`) +
       card('Time windows', (p.abhijit ? `<div class="do"><b>Good · Abhijit</b><br>${span(p.abhijit.a, p.abhijit.b)}</div>` : '<div class="note">Abhijit is not used on a Wednesday.</div>') +
         blocked.map(b => `<div class="avoid">${b}</div>`).join('')) +
       card("The day's Panchang",
@@ -86,10 +147,7 @@
         row('Nakshatra', list(p.star, i => `${E.STARS[i]} (${E.NATURE[i].toLowerCase()})`)) +
         row('Yoga', list(p.yoga, i => E.YOGAS[i])) + row('Karana', list(p.karana, E.karanaName)) +
         row('Sunset', clock(p.set, z))) +
-      card('Vaar + nakshatra yogas', yogas) +
-      card('Background', transits + (maha ? row('Dasha', `${maha.lord} · ${antar.lord}, to ${day(antar.b, z)}`) : '') +
-        (sati ? '<div class="warn">Sade Sati: Saturn is near your Moon sign.</div>' : '') +
-        '<div class="note">These do not change the verdict.</div>');
+      yogaCard(p, v.word === 'Good', span, ms => clock(ms, z, date));
 
     $('#date').onchange = e => { if (e.target.value) { chosen = e.target.value; render(); } };
     $('#prev').onclick = () => { chosen = shift(date, -1); render(); };

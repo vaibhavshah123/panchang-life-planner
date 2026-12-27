@@ -44,3 +44,12 @@ nav a.on{background:#FDF0CC;color:#3D3BC4}
 footer{font-size:12px;color:#62506F;text-align:center;padding:24px 16px}
 a{color:#3D3BC4}
 .dates input{width:auto;min-width:0}
+.sunrise{margin-top:6px;font-size:14px}
+.action{border-radius:16px;padding:12px;margin-bottom:8px;font-size:14px}
+.yes{color:#1F8A5B}.no{color:#C4453C}
+.when{color:#62506F;font-size:13px}
+.action .when{font-size:12px;margin-top:4px}
+summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px}
+.yoga{padding:10px 0;border-bottom:1px solid #EFE6F8}
+.pill{display:inline-block;margin:6px 6px 4px 0;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700}
+.special{margin-top:8px}
