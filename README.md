@@ -2,9 +2,38 @@
 
 Panchang that provides advice every day based on your chart. A personal Vedic day planner built around the [Panchang wheel](https://vaibhavshah123.github.io/panchang-wheel/). It aims to answer one question quickly: **what is this day good for, for me?**
 
-> **Status: design stage.** The logic and screen designs are settled enough to review. The planner itself is not built yet. The Panchang wheel is live.
+> **Status: design stage.** A clickable demo of the screens is included. The working planner is not built yet. The [Panchang wheel](https://vaibhavshah123.github.io/panchang-wheel/) is live.
 
 > **Please read.** These rules describe a tradition and have no scientific validation. Use the output for reflection. It is not medical, legal or investment advice.
+
+## Try the screens
+
+**[Open the demo](https://vaibhavshah123.github.io/panchang-life-planner/)** on a phone or computer.
+
+It is a clickable demo with a made-up person and fixed sample dates (the week of 28 December 2026). It does not yet calculate charts for new profiles, and it stores nothing you type.
+
+To run it locally, download the repository and open `index.html` in a browser.
+
+## What is in this repository
+
+| Path | Contents |
+|---|---|
+| `*.html`, `support.js` | The demo web app |
+| `engine/` | Calculation scripts for the sample person: chart, dasha, verdicts, yogas and accuracy checks |
+| `design/` | Source screen designs |
+| `docs/` | [Plan](docs/plan.md) and [rule book](docs/rule-book.md) |
+
+To run the calculations:
+
+```bash
+cd engine
+npm install
+node vd.js                 # midday Moon for each day, Dec 2026 to Feb 2027
+node dasha.js              # Vimshottari dasha
+python3 -c "import verdict; print(verdict.verdict('2026-12-28'))"
+```
+
+`check.py` also needs `pip install pyswisseph`.
 
 ## What it does
 
